@@ -7,7 +7,7 @@ from psycopg.types.json import Jsonb
 from .bronze import region_code, spotify_track_id
 from .chart_csv import chart_track_ids
 from .file_output_and_progress import atomic_output, report_stage
-from .sources.get_track_info import get_audio_features, get_track_info, spotify_token_provider
+from .sources.get_track_info import RateLimited, get_audio_features, get_track_info, spotify_token_provider
 
 
 SOURCES = ("spotify_web_api", "reccobeats")
@@ -104,6 +104,12 @@ def save_results(track_ids, source, market, token, save):
             try:
                 access_token = token() if callable(token) else token
                 status, payload = fetch_track(source, track_id, access_token, market)
+            except RateLimited as error:
+                # Every result so far is committed; the next run continues from here.
+                raise ValueError(
+                    f"{error}. Stopped after {sum(counts.values()):,} results were saved; "
+                    "run again after the wait and it continues where it stopped"
+                ) from error
             except (ValueError, requests.RequestException) as error:
                 raise ValueError(f"{source} failed for {track_id}: {error}") from error
             counts[status] += save(track_id, status, payload)
@@ -122,11 +128,21 @@ def enrichment_sources(sources, market):
 
 
 def enrich_tracks(connection, snapshot_date, market, sources=SOURCES, limit=None, new_only=False, artist=None):
+    """Run each source in turn. A failing source (e.g. Spotify rate limit) does not stop the
+    others; the errors are raised together at the end."""
+    errors = []
     for source, source_market, token in enrichment_sources(sources, market):
-        counts = ingest_source(
-            connection, source, snapshot_date, source_market, token, limit, new_only, artist,
-        )
+        try:
+            counts = ingest_source(
+                connection, source, snapshot_date, source_market, token, limit, new_only, artist,
+            )
+        except ValueError as error:
+            print(f"{source}: FAILED: {error}", flush=True)
+            errors.append(f"{source}: {error}")
+            continue
         print(f"{source}: {counts['found']} found, {counts['missing']} missing", flush=True)
+    if errors:
+        raise ValueError(" | ".join(errors))
 
 
 def export_enrichment(csv_path, output_dir, snapshot_date, market, sources=SOURCES, limit=None,

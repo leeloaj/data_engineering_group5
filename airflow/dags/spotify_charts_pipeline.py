@@ -100,8 +100,9 @@ FAILURE_HINTS = {
     "check_charts_token": "Spotify Charts token is missing or expired. " + TOKEN_FIX_STEPS,
     "ingest": "Chart download or bronze load failed for this region; open the task log for the cause.",
     "enrich_spotify": (
-        "Spotify Web API enrichment failed: check SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET in .env "
-        "(then `docker compose up -d`), or wait if the log shows HTTP 429 rate limiting."
+        "Spotify Web API enrichment failed. 'rate limit ... wait N s': Spotify throttled the app; "
+        "results so far are saved, Clear the task after the wait. Otherwise check "
+        "SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET in .env (then `docker compose up -d`)."
     ),
     "enrich_reccobeats": "ReccoBeats API call failed; usually temporary, Clear the task to retry.",
     "quality_checks": (
@@ -118,8 +119,9 @@ FAILURE_HINTS = {
         "(or Kaggle credentials, if it is downloaded) and read the task log."
     ),
     "enrich_backfill": (
-        "Enrichment after the backfill failed, usually Spotify Web API credentials or rate "
-        "limiting. dbt still ran; Clear this task to continue where it stopped."
+        "Enrichment after the backfill failed (the log ends with one line per failed source). "
+        "'rate limit ... wait N s': Spotify throttled the app; every result so far is saved, so "
+        "Clear this task after the wait and it continues. dbt still ran on what was saved."
     ),
 }
 UPSTREAM_HINTS = {
@@ -422,13 +424,15 @@ with DAG(
     enrich_backfill = BashOperator(
         task_id="enrich_backfill",
         bash_command=(
-            f"cd {APP_DIR} && set -e; "
+            # Both steps always run; the task fails at the end if either failed.
+            f"cd {APP_DIR} && rc=0; "
             'if [ -n "$ENRICH_ARTIST" ]; then '
             "python -m ingestion.ingest_track_enrichment --new-only "
-            f'--market {SPOTIFY_MARKET} --artist "$ENRICH_ARTIST"; fi; '
+            f'--market {SPOTIFY_MARKET} --artist "$ENRICH_ARTIST" || rc=1; fi; '
             'if [ "$ENRICH_TOP" -gt 0 ]; then '
             "python -m ingestion.ingest_track_enrichment --new-only "
-            f'--market {SPOTIFY_MARKET} --limit "$ENRICH_TOP"; fi'
+            f'--market {SPOTIFY_MARKET} --limit "$ENRICH_TOP" || rc=1; fi; '
+            "exit $rc"
         ),
         env={
             "ENRICH_ARTIST": "{{ params.enrich_artist | trim }}",
