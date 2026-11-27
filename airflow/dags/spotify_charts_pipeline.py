@@ -1,0 +1,227 @@
+"""
+Creator Listening Analytics: daily Spotify charts pipeline + manual Kaggle backfill.
+
+Put this file at:  airflow/dags/spotify_charts_pipeline.py   (mounted to /opt/airflow/dags)
+
+spotify_charts_daily   (10:00 UTC every day)
+    ingest_global ┐                    ┌ enrich_reccobeats ┐                    ┌ check_freshness ┐
+    ingest_ee     ┘ -> (all done) ->   └ enrich_spotify    ┘ -> (all done) ->   └ quality_checks -> dbt_build ┘ -> report_failures
+
+    * A failed ingestion/enrichment task is flagged red but does NOT stop the run:
+      dbt still builds from the data already in bronze.
+    * quality_checks (sql/quality_checks.sql) DOES gate dbt_build.
+    * report_failures runs last and fails the whole run if anything above failed,
+      so a run with missing data never looks green.
+
+spotify_backfill_kaggle   (manual trigger only)
+    load Kaggle history -> dbt build
+
+Everything relies on what compose.yml already sets inside the containers:
+PYTHONPATH=/opt/airflow, DATABASE_URL, WAREHOUSE_DB_*, the Airflow connection
+`warehouse_db`, and the variables from .env (SPOTIFY_CHARTS_TOKEN, SPOTIFY_CLIENT_ID,
+SPOTIFY_CLIENT_SECRET, ...). Written for Airflow 2.8.1.
+"""
+from __future__ import annotations
+
+import logging
+import os
+from datetime import timedelta
+from pathlib import Path
+
+import pendulum
+from airflow import DAG
+from airflow.exceptions import AirflowFailException
+from airflow.decorators import task
+from airflow.operators.bash import BashOperator
+from airflow.utils.state import TaskInstanceState
+from airflow.models.baseoperator import cross_downstream
+
+log = logging.getLogger(__name__)
+
+# ---- Settings you may want to change ---------------------------------------
+REGIONS = ["global", "ee"]          # Spotify Charts regions to load every day
+ENRICH_LIMIT = 200                  # max pending track IDs per source per daily run
+SPOTIFY_MARKET = "EE"               # Spotify catalog market for track metadata
+MAX_STALE_DAYS = 2                  # freshness check: newest chart may be at most this old
+SCHEDULE = "0 10 * * *"             # 10:00 UTC (12:00 in Tallinn in winter)
+
+APP_DIR = "/opt/airflow"            # holds ingestion/, sql/, dbt/ (see compose.yml volumes)
+SQL_DIR = Path(APP_DIR) / "sql"
+DBT_DIR = f"{APP_DIR}/dbt"
+WAREHOUSE_CONN_ID = "warehouse_db"  # created by AIRFLOW_CONN_WAREHOUSE_DB in compose.yml
+
+# Testing switch: `docker compose exec -e DAG_NO_RETRIES=1 airflow-scheduler airflow dags test ...`
+# turns retries off so a failing task does not make `dags test` wait for the retry delay.
+NO_RETRIES = os.getenv("DAG_NO_RETRIES") == "1"
+# -----------------------------------------------------------------------------
+
+
+def _log_failure(context):
+    ti = context["task_instance"]
+    log.error("TASK FAILED: dag=%s task=%s run=%s", ti.dag_id, ti.task_id, context["run_id"])
+
+
+default_args = {
+    "owner": "group5",
+    "retries": 0 if NO_RETRIES else 1,
+    "retry_delay": timedelta(minutes=10),
+    "on_failure_callback": _log_failure,
+}
+
+
+def python_module(module_and_args: str) -> str:
+    """Shell command that runs an ingestion module from the folder that holds ingestion/."""
+    return f"cd {APP_DIR} && python -m {module_and_args}"
+
+
+def dbt_build() -> BashOperator:
+    return BashOperator(
+        task_id="dbt_build",
+        # seeds + silver + gold + all dbt tests, in dependency order
+        bash_command=f"cd {DBT_DIR} && dbt build",
+        execution_timeout=timedelta(hours=2),
+        retries=0,
+    )
+
+
+# =============================================================================
+# Daily DAG
+# =============================================================================
+with DAG(
+    dag_id="spotify_charts_daily",
+    description="Load latest Spotify charts + track enrichment into bronze, then dbt silver/gold",
+    default_args=default_args,
+    start_date=pendulum.datetime(2026, 11, 1, tz="UTC"),
+    schedule=SCHEDULE,
+    catchup=False,
+    max_active_runs=1,
+    tags=["spotify", "bronze", "dbt"],
+) as daily:
+
+    # --- 1. Charts: one task per region. Idempotent (ON CONFLICT DO NOTHING), safe to retry.
+    ingest_tasks = [
+        BashOperator(
+            task_id=f"ingest_{region}",
+            bash_command=python_module(f"ingestion.ingest_charts --latest --region {region}"),
+            execution_timeout=timedelta(minutes=30),
+            retries=0 if NO_RETRIES else 2,
+        )
+        for region in REGIONS
+    ]
+
+    # --- 2. Enrichment: one task per source so one failing does not block the other.
+    #     Runs even if ingestion failed (works on tracks already in bronze).
+    #     --new-only: only tracks never checked before. --limit caps each run; results are
+    #     committed one by one, so the next run continues where this one stopped.
+    enrich_tasks = [
+        BashOperator(
+            task_id=f"enrich_{name}",
+            bash_command=python_module(
+                "ingestion.ingest_track_enrichment "
+                f"--source {source} --new-only --limit {ENRICH_LIMIT} "
+                f"--market {SPOTIFY_MARKET} --input-date {{{{ data_interval_end | ds }}}}"
+            ),
+            trigger_rule="all_done",
+            execution_timeout=timedelta(hours=1),
+        )
+        for name, source in (("reccobeats", "reccobeats"), ("spotify", "spotify_web_api"))
+    ]
+    cross_downstream(ingest_tasks, enrich_tasks)
+
+    # --- 3. Bronze quality gate: every query in sql/quality_checks.sql must return 0 rows.
+    @task(task_id="quality_checks", trigger_rule="all_done", retries=0)
+    def quality_checks():
+        from airflow.providers.postgres.hooks.postgres import PostgresHook
+
+        text = (SQL_DIR / "quality_checks.sql").read_text(encoding="utf-8")
+        statements = []
+        for chunk in text.split(";"):
+            lines = [ln for ln in chunk.splitlines() if not ln.strip().startswith("--")]
+            statement = "\n".join(lines).strip()
+            if statement:
+                statements.append(statement)
+
+        hook = PostgresHook(postgres_conn_id=WAREHOUSE_CONN_ID)
+        failed = []
+        for number, statement in enumerate(statements, start=1):
+            rows = hook.get_records(statement)
+            if rows:
+                failed.append(number)
+                log.error("Quality check %d returned %d row(s), first rows: %s", number, len(rows), rows[:5])
+            else:
+                log.info("Quality check %d passed", number)
+        if failed:
+            raise AirflowFailException(f"Quality checks failed: {failed}")
+
+    # --- 4. Freshness: did we actually get recent chart data for every region?
+    #     (An ingestion can "succeed" while loading only duplicates, so look at the data.)
+    @task(task_id="check_freshness", trigger_rule="all_done", retries=0)
+    def check_freshness(data_interval_end=None):
+        from airflow.providers.postgres.hooks.postgres import PostgresHook
+
+        regions = [r.upper() for r in REGIONS]
+        rows = PostgresHook(postgres_conn_id=WAREHOUSE_CONN_ID).get_records(
+            """
+            SELECT region, MAX(chart_date)
+            FROM bronze.chart_entries
+            WHERE source = 'spotify_charts' AND chart_type = 'top200' AND region = ANY(%s)
+            GROUP BY region
+            """,
+            parameters=(regions,),
+        )
+        latest = {region: chart_date for region, chart_date in rows}
+        oldest_allowed = data_interval_end.date() - timedelta(days=MAX_STALE_DAYS)
+        stale = [
+            f"{region}: {latest.get(region) or 'no live data'}"
+            for region in regions
+            if latest.get(region) is None or latest[region] < oldest_allowed
+        ]
+        if stale:
+            raise AirflowFailException(f"Chart data older than {oldest_allowed} -> " + "; ".join(stale))
+        log.info("Charts are fresh: %s", latest)
+
+    quality = quality_checks()
+    freshness = check_freshness()
+    build = dbt_build()
+
+    enrich_tasks >> quality >> build      # quality gate blocks dbt
+    enrich_tasks >> freshness             # freshness only flags, does not block dbt
+
+    # --- 5. Make the run red if ANYTHING above failed, even though dbt kept going.
+    @task(task_id="report_failures", trigger_rule="all_done")
+    def report_failures(dag_run=None, ti=None):
+        bad = sorted(
+            t.task_id
+            for t in dag_run.get_task_instances()
+            if t.task_id != ti.task_id
+            and t.state in (TaskInstanceState.FAILED, TaskInstanceState.UPSTREAM_FAILED)
+        )
+        if bad:
+            raise AirflowFailException("Run finished with failed tasks: " + ", ".join(bad))
+        log.info("All tasks succeeded.")
+
+    [freshness, build] >> report_failures()
+
+
+# =============================================================================
+# Manual backfill DAG: Kaggle history 2017-2021 (all regions, ~26M rows)
+# Trigger from the Airflow UI. Daily enrichment then works through the new track IDs.
+# =============================================================================
+with DAG(
+    dag_id="spotify_backfill_kaggle",
+    description="One-off: load the Kaggle Spotify charts archive into bronze, then dbt build",
+    default_args={**default_args, "retries": 0},
+    start_date=pendulum.datetime(2026, 11, 1, tz="UTC"),
+    schedule=None,
+    catchup=False,
+    max_active_runs=1,
+    tags=["spotify", "bronze", "dbt", "manual"],
+) as backfill:
+
+    load_kaggle = BashOperator(
+        task_id="load_kaggle",
+        bash_command=python_module("ingestion.ingest_charts --kaggle"),
+        execution_timeout=timedelta(hours=4),
+    )
+    backfill_dbt = dbt_build()
+    load_kaggle >> backfill_dbt
