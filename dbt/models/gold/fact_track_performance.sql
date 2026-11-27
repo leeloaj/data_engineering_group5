@@ -1,5 +1,6 @@
--- Grain: one track x one region x one calendar date, from the daily Top 200
+-- Grain: one track x one country chart x one calendar date, from the daily Top 200
 -- chart (weekly and Viral 50 charts are a different grain and are left out).
+-- The worldwide chart is its own chart with country_code = 'GLOBAL'.
 --
 -- Incremental: each run processes rows ingested since the last run, plus rows
 -- whose primary artist has changed (e.g. the track was enriched after its

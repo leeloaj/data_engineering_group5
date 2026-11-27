@@ -1,0 +1,2 @@
+# psql meta-commands (\if, \echo) need LF line endings inside the Linux container
+sql/business_questions.sql text eol=lf

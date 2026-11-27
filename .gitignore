@@ -8,3 +8,8 @@ dbt/target/
 dbt/logs/
 dbt/dbt_packages/
 dbt/.user.yml
+.env.backup
+
+# Kaggle history (large, local only)
+archive.zip
+data/kaggle/

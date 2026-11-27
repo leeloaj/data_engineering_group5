@@ -27,8 +27,15 @@ CHART_COLUMNS = """
 """
 
 
-def ingest_charts(connection, csv_path, fallback_date=None, fallback_region=None, weekly=False, *, progress=False):
-    """Load one UTF-8 CSV atomically and return (inserted rows, duplicate rows)."""
+def ingest_charts(
+    connection, csv_path, fallback_date=None, fallback_region=None, weekly=False, *,
+    progress=False, only_regions=None,
+):
+    """Load one UTF-8 CSV atomically and return (inserted rows, duplicate rows).
+
+    only_regions: optional iterable of region names or codes; other regions are skipped."""
+    if only_regions is not None:
+        only_regions = {region_code(region) for region in only_regions}
     path = Path(csv_path)
     context = chart_csv_context(path, fallback_date, fallback_region, weekly)
 
@@ -59,7 +66,7 @@ def ingest_charts(connection, csv_path, fallback_date=None, fallback_region=None
 
                 with report_stage("Validating and staging chart rows", progress, copy_detail):
                     with cursor.copy(f"COPY chart_import ({CHART_COLUMNS}, line_number) FROM STDIN") as copy:
-                        rows = chart_rows(reader, *context)
+                        rows = chart_rows(reader, *context, only_regions=only_regions)
                         for source, *values, raw_row in rows:
                             copy.write_row((
                                 source, ingested_at, path.name, version, *values,
@@ -67,6 +74,8 @@ def ingest_charts(connection, csv_path, fallback_date=None, fallback_region=None
                             ))
                             total += 1
                 if not total:
+                    if only_regions is not None:
+                        raise ValueError(f"CSV contains no chart rows for regions {sorted(only_regions)}")
                     raise ValueError("CSV contains no chart rows")
                 with report_stage("Merging staged rows into bronze", progress):
                     cursor.execute(f"""
@@ -101,7 +110,10 @@ def export_latest(region, weekly, output_dir):
             chart = get_charts_data(token, date="latest", region=region, period=period)
     except requests.HTTPError as error:
         if error.response is not None and error.response.status_code in {401, 403}:
-            raise ValueError("Spotify Charts rejected the token. Replace SPOTIFY_CHARTS_TOKEN in .env or the environment.") from error
+            raise ValueError(
+                "Spotify Charts rejected the token. Replace it in the Airflow Variable "
+                "spotify_charts_token, or SPOTIFY_CHARTS_TOKEN in .env or the environment."
+            ) from error
         raise
 
     try:
@@ -144,6 +156,10 @@ def main():
     parser.add_argument("--date", help="Fallback chart date (YYYY-MM-DD)")
     parser.add_argument("--region", help="Spotify Charts region (default: global), or CSV fallback region")
     parser.add_argument("--weekly", action="store_true", help="Use the weekly Spotify Charts series")
+    parser.add_argument(
+        "--only-regions",
+        help="Comma-separated regions to keep from a CSV or --kaggle (e.g. global,ee); others are skipped",
+    )
     parser.add_argument("--enrich", action="store_true", help="Fetch metadata and audio features for chart tracks")
     parser.add_argument("--enrichment-source", choices=SOURCES, help="Use one source with --enrich (default: both)")
     parser.add_argument("--market", default="EE", help="Spotify metadata catalog market (default: EE)")
@@ -153,6 +169,13 @@ def main():
         parser.error("--date is only used with a local CSV")
     if args.kaggle and (args.weekly or args.region):
         parser.error("--kaggle loads all archive regions and contains daily charts")
+    only_regions = None
+    if args.only_regions:
+        if args.latest or args.output_dir is not None:
+            parser.error("--only-regions works with a local CSV or --kaggle loaded into PostgreSQL")
+        only_regions = [r for r in args.only_regions.split(",") if r.strip()]
+        if not only_regions:
+            parser.error("--only-regions needs at least one region")
     if args.enrichment_source and not args.enrich:
         parser.error("--enrichment-source requires --enrich")
     if args.enrichment_limit is not None and (not args.enrich or args.enrichment_limit <= 0):
@@ -188,6 +211,7 @@ def main():
                 name = csv_path.name
                 inserted, duplicates = ingest_charts(
                     connection, csv_path, args.date, args.region, args.weekly, progress=True,
+                    only_regions=only_regions,
                 )
             print(
                 f"{name}: {inserted:,} inserted, {duplicates:,} duplicates skipped "

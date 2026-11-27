@@ -41,7 +41,7 @@ cd dbt && dbt build --profiles-dir .
 
 ## Design choices
 
-- **Fact grain:** one track × region × date, from the daily Top 200 chart only.
+- **Fact grain:** `fact_track_performance` has one row per track, per country chart, per calendar date, from Spotify's daily Top 200 only. The worldwide chart is its own chart with `country_code = 'GLOBAL'`. `fact_track_daily_popularity` has one row per track per calendar date on which the track is on at least one daily Top 200 chart.
 - **Keys:** `dim_track` and `dim_artist` use hashed keys (md5 of the ID) instead of the integer keys in the report, so keys stay the same when the dimensions are rebuilt.
 - **Several artists:** the fact's `artist_key` is the first-listed artist. `bridge_track_artist` links all artists.
 - **Tracks not yet enriched by Spotify** use the artist names from the chart files (`artist_id` `chart:<name>`). When a track is enriched, its Spotify artists replace them on the next run. Artist names that contain a comma are split, because the charts list several artists as one comma-separated text.
@@ -51,7 +51,7 @@ cd dbt && dbt build --profiles-dir .
 
 ## Business questions
 
-The queries for BQ1–BQ5 and the three KPIs are in [`sql/business_questions.sql`](../sql/business_questions.sql). They run against the `gold` schema; change the artist name in each query.
+The queries for BQ1–BQ5 and the three KPIs are in [`sql/business_questions.sql`](../sql/business_questions.sql). They run against the `gold` schema; choose the artist with `-v artist="..."` (see the main [README](../README.md#results-of-the-business-questions)).
 
 ## Status
 

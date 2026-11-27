@@ -23,6 +23,7 @@ def main():
     parser.add_argument("--market", default="EE", help="Spotify catalog market (default: EE)")
     parser.add_argument("--limit", type=int, help="Maximum number of pending track IDs per source")
     parser.add_argument("--new-only", action="store_true", help="Skip IDs already checked on any date")
+    parser.add_argument("--artist", help="Only tracks whose chart rows list this artist (case-insensitive)")
     args = parser.parse_args()
     if args.limit is not None and args.limit <= 0:
         parser.error("--limit must be positive")
@@ -32,6 +33,10 @@ def main():
         parser.error("--date and --region require --csv")
     if args.csv is not None and args.new_only:
         parser.error("--new-only requires PostgreSQL")
+    if args.csv is not None and args.artist:
+        parser.error("--artist requires PostgreSQL")
+    if args.artist is not None and not args.artist.strip():
+        parser.error("--artist must not be empty")
 
     sources = (args.source,) if args.source else SOURCES
     try:
@@ -48,7 +53,10 @@ def main():
         with connection:
             with report_stage("Checking the bronze schema"):
                 ensure_bronze(connection)
-            enrich_tracks(connection, snapshot_date, args.market, sources, args.limit, args.new_only)
+            enrich_tracks(
+                connection, snapshot_date, args.market, sources, args.limit, args.new_only,
+                args.artist.strip() if args.artist else None,
+            )
     except (ValueError, OSError, csv.Error, psycopg.Error) as error:
         parser.exit(1, f"Track enrichment failed: {error}\n")
 

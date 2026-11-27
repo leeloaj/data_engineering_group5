@@ -78,6 +78,8 @@ services:
       - "${WAREHOUSE_DB_PORT:-5433}:5432"   # for psql / DBeaver / loaders run on your own machine
     volumes:
       - warehouse_db_data:/var/lib/postgresql/data
+      # Read-only, so `psql -f /sql/business_questions.sql` works inside the container
+      - ./sql:/sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s

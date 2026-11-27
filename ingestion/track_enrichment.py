@@ -49,11 +49,17 @@ def fetch_track(source, track_id, token, market):
     return "found", payload
 
 
-def ingest_source(connection, source, snapshot_date, market, token=None, limit=None, new_only=False):
-    """Enrich distinct chart IDs, committing each result so interrupted runs can resume."""
+def ingest_source(
+    connection, source, snapshot_date, market, token=None, limit=None, new_only=False, artist=None,
+):
+    """Enrich distinct chart IDs, committing each result so interrupted runs can resume.
+
+    Tracks are taken most-charted first (most chart rows), so a capped daily run spends its
+    requests on the tracks that matter most for the analysis. artist: optional name; only
+    tracks whose chart rows list that artist (case-insensitive substring) are selected."""
     with report_stage(f"Selecting tracks for {source}"):
         pending = connection.execute("""
-            SELECT DISTINCT chart.spotify_track_id
+            SELECT chart.spotify_track_id
             FROM bronze.chart_entries AS chart
             WHERE NOT EXISTS (
                 SELECT 1 FROM bronze.track_enrichment AS existing
@@ -62,9 +68,16 @@ def ingest_source(connection, source, snapshot_date, market, token=None, limit=N
                   AND existing.market = %s
                   AND existing.spotify_track_id = chart.spotify_track_id
             )
-            ORDER BY chart.spotify_track_id
+              AND (
+                  %s::text IS NULL
+                  -- live CSVs name the column artist_names, the Kaggle archive artist
+                  OR coalesce(chart.raw_row ->> 'artist_names', chart.raw_row ->> 'artist')
+                     ILIKE '%%' || %s::text || '%%'
+              )
+            GROUP BY chart.spotify_track_id
+            ORDER BY COUNT(*) DESC, chart.spotify_track_id
             LIMIT %s
-        """, (source, new_only, snapshot_date, market, limit))
+        """, (source, new_only, snapshot_date, market, artist, artist, limit))
 
     def save(track_id, status, payload):
         return connection.execute("""
@@ -108,9 +121,11 @@ def enrichment_sources(sources, market):
         yield source, source_market, source_token
 
 
-def enrich_tracks(connection, snapshot_date, market, sources=SOURCES, limit=None, new_only=False):
+def enrich_tracks(connection, snapshot_date, market, sources=SOURCES, limit=None, new_only=False, artist=None):
     for source, source_market, token in enrichment_sources(sources, market):
-        counts = ingest_source(connection, source, snapshot_date, source_market, token, limit, new_only)
+        counts = ingest_source(
+            connection, source, snapshot_date, source_market, token, limit, new_only, artist,
+        )
         print(f"{source}: {counts['found']} found, {counts['missing']} missing", flush=True)
 
 

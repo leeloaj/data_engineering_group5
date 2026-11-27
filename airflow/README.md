@@ -44,7 +44,7 @@ Airflow runs inside Docker. The repo folders are mounted into the containers, so
    | Variable | Needed by | Notes |
    |---|---|---|
    | `AIRFLOW_UID` | all | run `id -u` and put the number here, so files written into mounted folders belong to you |
-   | `SPOTIFY_CHARTS_TOKEN` | `ingest_global`, `ingest_ee` | token for the Spotify Charts feed. It expires, so it must be renewed from time to time. Use the raw value without the `Bearer ` prefix. Keep either this line or the older `BEARER_TOKEN` line, not both |
+   | `SPOTIFY_CHARTS_TOKEN` | `check_charts_token`, `ingest_global`, `ingest_ee` | fallback token for the Spotify Charts feed. The Airflow Variable `spotify_charts_token` takes priority (see *Renewing the Spotify Charts token*). Use the raw value without the `Bearer ` prefix. Keep either this line or the older `BEARER_TOKEN` line, not both |
    | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | `enrich_spotify` | Spotify Web API credentials for track metadata |
    | `KAGGLE_USERNAME`, `KAGGLE_KEY` | `load_kaggle` | only if Kaggle asks for a sign-in when downloading the history |
 
@@ -84,26 +84,39 @@ Airflow runs inside Docker. The repo folders are mounted into the containers, so
 ## 3. How `spotify_charts_daily` works
 
 ```
-ingest_global ┐                     ┌ enrich_reccobeats ┐                     ┌ check_freshness ──────────┐
-              ├─ (all finished) ──> │                   ├─ (all finished) ──> │                           ├─> report_failures
-ingest_ee     ┘                     └ enrich_spotify    ┘                     └ quality_checks -> dbt_build ┘
+                      ┌ ingest_global ┐                     ┌ enrich_reccobeats ┐                     ┌ check_freshness ──────────┐
+check_charts_token ──>│               ├─ (all finished) ──> │                   ├─ (all finished) ──> │                           ├─> report_failures
+                      └ ingest_ee     ┘                     └ enrich_spotify    ┘                     └ quality_checks -> dbt_build ┘
 ```
 
 | Task | What it runs | If it fails |
 |---|---|---|
+| `check_charts_token` | makes one request to Spotify Charts with the token from the Airflow Variable `spotify_charts_token` (or, if that is empty, `SPOTIFY_CHARTS_TOKEN` / `BEARER_TOKEN` from `.env`) | fails at once, without retries, with the steps to renew the token. The two ingest tasks are then shown as `upstream_failed` (not run) instead of retrying an expired token |
 | `ingest_global`, `ingest_ee` | `python -m ingestion.ingest_charts --latest --region <region>`: downloads the newest published daily chart for that region and loads it into `bronze.chart_entries` | retried twice, 10 minutes apart. Reruns are safe: rows that already exist are skipped |
 | `enrich_reccobeats` | `python -m ingestion.ingest_track_enrichment --source reccobeats --new-only --limit 200 ...`: fetches audio features for up to 200 tracks that have never been looked up | the next run continues with the tracks still missing |
 | `enrich_spotify` | the same command with `--source spotify_web_api`: fetches track metadata (title, popularity, release date, artists) | same as above |
 | `quality_checks` | runs every query in [`sql/quality_checks.sql`](../sql/quality_checks.sql). Each query must return **0 rows** | the task fails and **dbt does not run** |
 | `check_freshness` | checks that the newest live chart in `bronze` for each region is at most 2 days old | the task fails with a message naming the stale region. It does not block dbt |
 | `dbt_build` | `cd /opt/airflow/dbt && dbt build`: loads the seed, builds silver and gold, and runs all dbt tests | the task fails |
-| `report_failures` | looks at all the other tasks and fails if any of them failed | this is what turns the whole run red |
+| `report_failures` | looks at all the other tasks and fails if any of them failed or did not run. Its log has a summary with one line per problem task: what happened and what to do | this is what turns the whole run red |
 
 ### Failure behaviour
 
 - Failed ingestion or enrichment tasks do **not** stop the run. `quality_checks` and `dbt_build` still run on the data already in the database. This is deliberate: a missing day should not block the rest.
 - The run is **never green if something failed.** `report_failures` runs last and fails the run with a list of the failed tasks. A red `report_failures` together with a green `dbt_build` means "data was missing, but the models were built from what we had".
 - `quality_checks` is the one hard gate. If bronze data is invalid, dbt does not build.
+
+### Renewing the Spotify Charts token
+
+Spotify has no official API for the Charts feed. The token comes from a signed-in browser session and only lasts a short time, so a scheduled run usually needs a fresh one.
+
+1. Sign in at https://charts.spotify.com and open a chart.
+2. Open DevTools (F12) -> **Network**, reload, and click a request to `charts-spotify-com-service`.
+3. Under **Request Headers**, copy the `Authorization` value after `Bearer `.
+4. In the Airflow UI go to **Admin -> Variables**. Create or edit the variable `spotify_charts_token` and paste the value. No `.env` edit or restart is needed.
+5. In the failed run, click `check_charts_token` -> **Clear**, with **Downstream** ticked. The token check, ingest tasks and everything after them run again.
+
+Airflow hides values of variables whose name contains `token`, so the token is masked in the UI and logs. When the variable is empty, the DAG falls back to `SPOTIFY_CHARTS_TOKEN` in `.env`.
 
 ### Settings you can change
 
@@ -123,8 +136,20 @@ To add a data-quality check, append another query to `sql/quality_checks.sql` th
 
 Two tasks in a row:
 
-1. `load_kaggle` runs `python -m ingestion.ingest_charts --kaggle`. It downloads the Kaggle archive and loads about 26 million rows into bronze. It can take a long time and has a 4-hour limit.
-2. `dbt_build` builds silver and gold from it. On the full history the first build takes roughly 5-6 minutes.
+1. `load_kaggle` loads the 2017-2021 history with `python -m ingestion.ingest_charts <csv>`. It reads `data/kaggle/charts.csv` when that file exists (extract `charts.csv` from the Kaggle `archive.zip` into `data/kaggle/`), and otherwise downloads the archive through KaggleHub. It has a 4-hour limit.
+2. `enrich_backfill` fetches Spotify Web API metadata and ReccoBeats audio features for every charted track of `enrich_artist`, then for the `enrich_top_tracks` most-charted tracks overall. BQ3 needs audio features and BQ5 needs release dates, and the daily DAG only enriches 200 tracks a day, so this gives the business questions their data straight away. Tracks already looked up are skipped.
+3. `dbt_build` builds silver and gold. It runs even if enrichment failed, so the chart data is still modelled. On the full history the first build takes roughly 5-6 minutes.
+4. `report_failures` turns the run red with an explanation if any task failed.
+
+Trigger parameters (use **Trigger DAG w/ config** in the UI):
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `regions` | `all` | `all` loads about 26.2 million rows from 70 regions, needed for the real answers (BQ1, BQ4 and BQ5 sum over every country chart). `global,ee` loads about 650,000 rows, for a quick end-to-end test |
+| `enrich_artist` | `Arctic Monkeys` | artist whose tracks are enriched; empty to skip |
+| `enrich_top_tracks` | `500` | number of most-charted tracks to enrich as the BQ3 sample; `0` to skip |
+
+Rerunning is safe: rows already in bronze and tracks already enriched are skipped, so you can test with `global,ee` and load `all` later.
 
 Run it once, before relying on the daily DAG. Afterwards the daily enrichment works through the new track IDs, 200 per source per day, in ID order.
 
@@ -235,7 +260,7 @@ You can check most of the pipeline with the sample data in `data/examples/`. Onl
 |---|---|---|
 | `Dag 'spotify_charts_daily' could not be found` | the DAG file is missing, empty, unsaved or in the wrong folder | check `ls -la airflow/dags` and `docker compose exec airflow-scheduler ls -la /opt/airflow/dags`. The file must exist in both and not be 0 bytes |
 | DAG not listed, but `list-import-errors` shows an error | a Python error in the DAG file | read the error message it prints and fix the file |
-| `Spotify Charts rejected the token` | `SPOTIFY_CHARTS_TOKEN` is missing, wrong or expired (an old `BEARER_TOKEN` placeholder line can also be picked up) | put a fresh token in `.env`, run `docker compose up -d`, then clear the ingest tasks in the UI |
+| `check_charts_token` fails with `Spotify Charts rejected the token` | the token is missing, wrong or expired (Charts tokens last a short time) | paste a fresh token into the Airflow Variable `spotify_charts_token`, then Clear `check_charts_token` with Downstream ticked; see *Renewing the Spotify Charts token* |
 | `enrich_spotify` fails | Spotify client ID or secret missing or wrong | check `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` in `.env`, then `docker compose up -d`. The task log shows the exact error |
 | `check_freshness` fails with an old date | no recent chart was loaded, usually because ingestion failed | fix the ingestion error, then clear `ingest_*` and `check_freshness` |
 | `quality_checks` fails with `relation ... does not exist` | the bronze tables have not been created yet | run any ingestion once, for example the sample load in section 7 |

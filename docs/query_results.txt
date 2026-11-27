@@ -1,0 +1,94 @@
+SET
+
+=== Data coverage ===
+ fact_rows | popularity_rows | tracks | tracks_with_spotify_metadata | tracks_with_audio_features | charts | first_date | last_date 
+-----------+-----------------+--------+------------------------------+----------------------------+--------+------------+-----------
+    470573 |          391140 |  16178 |                          400 |                        229 |      2 |   20170101 |  20261125
+
+
+=== BQ1: Which of the artist's tracks receive the most streams? (top 10, country charts) ===
+               track_title                |        track_id        | total_streams | countries_charted 
+------------------------------------------+------------------------+---------------+-------------------
+ Why'd You Only Call Me When You're High? | 48q0vSHcJdhK3IiXH8C5WJ |        102102 |                 1
+ Do I Wanna Know?                         | 3rq5w4bQGigXOfdN30ATJt |         27095 |                 1
+ Four Out Of Five                         | 5Z5nbOXhsSbySVC7WUc6y9 |          2248 |                 1
+ Star Treatment                           | 0b93tWwuoAC0nXe1CfR30I |          1587 |                 1
+ One Point Perspective                    | 1t67WYNfUxfOiwaz7SJ66b |          1454 |                 1
+ Do I Wanna Know?                         | 5FVd6KXrgO9B3JPmC8OPst |          1360 |                 1
+ Tranquility Base Hotel & Casino          | 2URDbWGmPz3vhagl25p8OC |          1321 |                 1
+ American Sports                          | 2HbYLDA1SigY1ilC94ieVu |          1260 |                 1
+ 505                                      | 58ge6dfP91o9oXMzq3XkIS |          1206 |                 1
+ Golden Trunks                            | 0U6Vg6RUmzADUO0Y9fVKft |          1176 |                 1
+
+
+=== BQ2: How does the popularity of the artist's tracks change month by month? ===
+    (top 5 tracks by total chart points; avg daily chart points per month)
+               track_title                | year | month | days_charted | avg_daily_chart_points | max_countries_charted | best_global_position | monthly_streams 
+------------------------------------------+------+-------+--------------+------------------------+-----------------------+----------------------+-----------------
+ Do I Wanna Know?                         | 2018 |     5 |            1 |                    0.0 |                     0 |                  200 |                
+ Do I Wanna Know?                         | 2020 |    11 |            3 |                    0.0 |                     0 |                  192 |                
+ Do I Wanna Know?                         | 2020 |    12 |            4 |                    0.0 |                     0 |                  153 |                
+ Do I Wanna Know?                         | 2021 |     1 |           30 |                    6.3 |                     1 |                  130 |            2054
+ Do I Wanna Know?                         | 2021 |     2 |           28 |                   67.9 |                     1 |                  114 |           16739
+ Do I Wanna Know?                         | 2021 |     3 |           31 |                   15.6 |                     1 |                  122 |            4157
+ Do I Wanna Know?                         | 2021 |     4 |           30 |                   11.6 |                     1 |                  138 |            3122
+ Do I Wanna Know?                         | 2021 |     5 |           27 |                    0.0 |                     0 |                  156 |                
+ Do I Wanna Know?                         | 2021 |     6 |           20 |                    0.0 |                     0 |                  172 |                
+ Do I Wanna Know?                         | 2021 |     7 |           15 |                    0.0 |                     0 |                  183 |                
+ Do I Wanna Know?                         | 2021 |    11 |            1 |                   83.0 |                     1 |                      |            1023
+ Do I Wanna Know?                         | 2021 |    12 |            6 |                    0.0 |                     0 |                  176 |                
+ Four Out Of Five                         | 2018 |     5 |            8 |                   24.1 |                     1 |                   17 |            2248
+ One Point Perspective                    | 2018 |     5 |            5 |                   34.0 |                     1 |                   24 |            1454
+ Star Treatment                           | 2018 |     5 |            6 |                   29.7 |                     1 |                   19 |            1587
+ Why'd You Only Call Me When You're High? | 2020 |    12 |            7 |                   86.3 |                     1 |                  145 |            6532
+ Why'd You Only Call Me When You're High? | 2021 |     1 |           31 |                  121.2 |                     1 |                  100 |           32825
+ Why'd You Only Call Me When You're High? | 2021 |     2 |           28 |                  143.4 |                     1 |                  100 |           34555
+ Why'd You Only Call Me When You're High? | 2021 |     3 |           29 |                   61.7 |                     1 |                  120 |           15091
+ Why'd You Only Call Me When You're High? | 2021 |     4 |           22 |                    0.0 |                     0 |                  169 |                
+ Why'd You Only Call Me When You're High? | 2021 |    11 |           15 |                   93.6 |                     1 |                  154 |           13099
+ Why'd You Only Call Me When You're High? | 2021 |    12 |           18 |                    0.0 |                     0 |                  146 |                
+
+
+=== BQ3: Which audio characteristics go with higher popularity? (all tracks with audio features) ===
+    Pearson correlation with each track's average daily chart points.
+ tracks_used | corr_danceability | corr_energy | corr_valence | corr_tempo | corr_loudness | corr_acousticness | corr_speechiness | corr_instrumentalness 
+-------------+-------------------+-------------+--------------+------------+---------------+-------------------+------------------+-----------------------
+         181 |             0.045 |       0.073 |        0.024 |     -0.029 |         0.007 |            -0.052 |           -0.101 |                -0.106
+
+
+=== BQ4: Which countries stream the artist most? (top 15) ===
+ country_name | region | total_streams | pct_of_artist_streams 
+--------------+--------+---------------+-----------------------
+ Estonia      | Europe |        144920 |                 100.0
+
+
+=== BQ5: New releases (last 12 months of data) vs previous releases, first 30 days ===
+    Exact (day) release dates from 2017 on, with a full 30-day window, country charts only.
+ release_group | tracks | avg_streams_first_30d | avg_chart_position 
+---------------+--------+-----------------------+--------------------
+
+
+=== KPI 1: Total streams, 2017-2021 (country charts) ===
+ total_streams 
+---------------
+        141350
+
+
+=== KPI 2: Average track popularity across the catalog (avg daily chart points per track) ===
+ tracks | avg_track_popularity 
+--------+----------------------
+     16 |                 38.2
+
+
+=== KPI 3: Stream growth rate, month over month (country charts) ===
+ year | month | streams | growth_pct 
+------+-------+---------+------------
+ 2018 |     5 |   12153 |           
+ 2020 |    12 |    6532 |      -46.3
+ 2021 |     1 |   34879 |      434.0
+ 2021 |     2 |   51294 |       47.1
+ 2021 |     3 |   19248 |      -62.5
+ 2021 |     4 |    3122 |      -83.8
+ 2021 |    11 |   14122 |      352.3
+ 2026 |    11 |    3570 |      -74.7
+

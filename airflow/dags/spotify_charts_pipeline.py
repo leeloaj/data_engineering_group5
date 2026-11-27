@@ -4,17 +4,25 @@ Creator Listening Analytics: daily Spotify charts pipeline + manual Kaggle backf
 Put this file at:  airflow/dags/spotify_charts_pipeline.py   (mounted to /opt/airflow/dags)
 
 spotify_charts_daily   (10:00 UTC every day)
-    ingest_global ┐                    ┌ enrich_reccobeats ┐                    ┌ check_freshness ┐
-    ingest_ee     ┘ -> (all done) ->   └ enrich_spotify    ┘ -> (all done) ->   └ quality_checks -> dbt_build ┘ -> report_failures
+                         ingest_global ┐                    ┌ enrich_reccobeats ┐                    ┌ check_freshness ┐
+    check_charts_token ->                -> (all done) ->                         -> (all done) ->                      -> report_failures
+                         ingest_ee     ┘                    └ enrich_spotify    ┘                    └ quality_checks -> dbt_build ┘
 
+    * check_charts_token tests the Spotify Charts token once, before any download. The token
+      comes from the Airflow Variable `spotify_charts_token` (Admin -> Variables) and falls back
+      to SPOTIFY_CHARTS_TOKEN / BEARER_TOKEN from .env. An expired token fails this task with
+      instructions, and the ingest tasks are marked upstream_failed instead of retrying.
     * A failed ingestion/enrichment task is flagged red but does NOT stop the run:
       dbt still builds from the data already in bronze.
     * quality_checks (sql/quality_checks.sql) DOES gate dbt_build.
     * report_failures runs last and fails the whole run if anything above failed,
-      so a run with missing data never looks green.
+      so a run with missing data never looks green. Its log explains each failure
+      and what to do about it.
 
 spotify_backfill_kaggle   (manual trigger only)
-    load Kaggle history -> dbt build
+    load_kaggle (all 70 regions, or the `regions` parameter)
+      -> enrich_backfill (the `enrich_artist` tracks + the `enrich_top_tracks` most-charted tracks)
+      -> dbt_build -> report_failures
 
 Everything relies on what compose.yml already sets inside the containers:
 PYTHONPATH=/opt/airflow, DATABASE_URL, WAREHOUSE_DB_*, the Airflow connection
@@ -32,6 +40,8 @@ import pendulum
 from airflow import DAG
 from airflow.exceptions import AirflowFailException
 from airflow.decorators import task
+from airflow.models import Variable
+from airflow.models.param import Param
 from airflow.operators.bash import BashOperator
 from airflow.utils.state import TaskInstanceState
 from airflow.models.baseoperator import cross_downstream
@@ -49,6 +59,10 @@ APP_DIR = "/opt/airflow"            # holds ingestion/, sql/, dbt/ (see compose.
 SQL_DIR = Path(APP_DIR) / "sql"
 DBT_DIR = f"{APP_DIR}/dbt"
 WAREHOUSE_CONN_ID = "warehouse_db"  # created by AIRFLOW_CONN_WAREHOUSE_DB in compose.yml
+# Airflow Variable holding the Spotify Charts token. Paste a fresh token here (Admin -> Variables)
+# when it expires; no .env edit or container restart needed. The name contains "token", so
+# Airflow masks the value in the UI and in task logs.
+CHARTS_TOKEN_VARIABLE = "spotify_charts_token"
 
 # Testing switch: `docker compose exec -e DAG_NO_RETRIES=1 airflow-scheduler airflow dags test ...`
 # turns retries off so a failing task does not make `dags test` wait for the retry delay.
@@ -69,14 +83,123 @@ default_args = {
 }
 
 
+# Local copy of the Kaggle history; ./data is mounted read-only at /opt/airflow/data
+KAGGLE_CSV = "/opt/airflow/data/kaggle/charts.csv"
+
+
+TOKEN_FIX_STEPS = (
+    "How to fix: 1) sign in at https://charts.spotify.com and open a chart; "
+    "2) DevTools (F12) -> Network -> request to charts-spotify-com-service -> "
+    "copy the Authorization header value after 'Bearer '; "
+    f"3) Airflow UI -> Admin -> Variables -> set '{CHARTS_TOKEN_VARIABLE}' to that value; "
+    "4) in this run, Clear check_charts_token with 'Downstream' ticked."
+)
+
+# Why a task usually fails, and what to do. Used by report_failures.
+FAILURE_HINTS = {
+    "check_charts_token": "Spotify Charts token is missing or expired. " + TOKEN_FIX_STEPS,
+    "ingest": "Chart download or bronze load failed for this region; open the task log for the cause.",
+    "enrich_spotify": (
+        "Spotify Web API enrichment failed: check SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET in .env "
+        "(then `docker compose up -d`), or wait if the log shows HTTP 429 rate limiting."
+    ),
+    "enrich_reccobeats": "ReccoBeats API call failed; usually temporary, Clear the task to retry.",
+    "quality_checks": (
+        "Bronze data broke a rule in sql/quality_checks.sql, so dbt_build did not run. "
+        "The log lists the failing check numbers and sample rows."
+    ),
+    "check_freshness": (
+        f"No live chart newer than {MAX_STALE_DAYS} days for a region. "
+        "Usually a result of the chart ingest failing (for example an expired token)."
+    ),
+    "dbt_build": "A dbt model or test failed; the log names the failing node.",
+    "load_kaggle": (
+        "Loading the Kaggle history failed. Check that data/kaggle/charts.csv exists "
+        "(or Kaggle credentials, if it is downloaded) and read the task log."
+    ),
+    "enrich_backfill": (
+        "Enrichment after the backfill failed, usually Spotify Web API credentials or rate "
+        "limiting. dbt still ran; Clear this task to continue where it stopped."
+    ),
+}
+UPSTREAM_HINTS = {
+    "ingest": "Not run because check_charts_token failed (Spotify Charts token missing or expired).",
+    "dbt_build": "Not run because quality_checks failed.",
+    "enrich_backfill": "Not run because load_kaggle failed.",
+}
+
+
+def summarize_run(dag_run, ti):
+    """Log one line per failed or skipped-by-failure task with a likely cause and a fix,
+    then fail with a short headline. Used as the last task of both DAGs."""
+    others = [t for t in dag_run.get_task_instances() if t.task_id != ti.task_id]
+    failed = sorted(t.task_id for t in others if t.state == TaskInstanceState.FAILED)
+    not_run = sorted(t.task_id for t in others if t.state == TaskInstanceState.UPSTREAM_FAILED)
+    if not failed and not not_run:
+        log.info("All %d tasks succeeded.", len(others))
+        return
+
+    lines = ["Run summary:"]
+    for task_id in failed:
+        lines.append(f"  FAILED   {task_id}: {_hint(task_id, FAILURE_HINTS)}")
+    for task_id in not_run:
+        lines.append(f"  NOT RUN  {task_id}: {_hint(task_id, UPSTREAM_HINTS)}")
+    succeeded = sorted(t.task_id for t in others if t.state == TaskInstanceState.SUCCESS)
+    if succeeded:
+        lines.append("  OK       " + ", ".join(succeeded))
+    for line in lines:
+        log.error(line)
+
+    if "check_charts_token" in failed:
+        headline = "Spotify Charts token missing or expired, so no new chart data was loaded"
+        other = set(failed) - {"check_charts_token", "check_freshness"}
+        if other:
+            headline += f" (also failed: {', '.join(sorted(other))})"
+    else:
+        headline = f"{len(failed)} task(s) failed"
+        if not_run:
+            headline += f", {len(not_run)} not run"
+    raise AirflowFailException(f"{headline}: " + "; ".join(failed + not_run) + ". Details above.")
+
+
+def _hint(task_id: str, hints: dict) -> str:
+    return hints.get(task_id) or hints.get(task_id.split("_")[0], "See the task log.")
+
+
+def resolve_charts_token():
+    """Return (token, where it came from). Airflow Variable first, then .env values."""
+    candidates = (
+        (Variable.get(CHARTS_TOKEN_VARIABLE, default_var=None), f"Airflow Variable '{CHARTS_TOKEN_VARIABLE}'"),
+        (os.getenv("SPOTIFY_CHARTS_TOKEN"), "SPOTIFY_CHARTS_TOKEN in .env"),
+        (os.getenv("BEARER_TOKEN"), "BEARER_TOKEN in .env"),
+    )
+    for value, source in candidates:
+        value = (value or "").strip().strip('"').strip("'")
+        if value.lower().startswith("bearer "):
+            value = value[7:].strip()
+        if value:
+            return value, source
+    return None, None
+
+
+# Shell prefix for the ingest tasks: use the Airflow Variable when it is set, otherwise keep the
+# SPOTIFY_CHARTS_TOKEN from .env. The value arrives via `env=` so it is never written into the
+# command line, and Airflow masks it in the rendered template view.
+CHARTS_TOKEN_SHELL = (
+    'if [ -n "$CHARTS_TOKEN_FROM_VARIABLE" ]; then '
+    'export SPOTIFY_CHARTS_TOKEN="${CHARTS_TOKEN_FROM_VARIABLE#Bearer }"; fi; '
+)
+
+
 def python_module(module_and_args: str) -> str:
     """Shell command that runs an ingestion module from the folder that holds ingestion/."""
     return f"cd {APP_DIR} && python -m {module_and_args}"
 
 
-def dbt_build() -> BashOperator:
+def dbt_build(trigger_rule: str = "all_success") -> BashOperator:
     return BashOperator(
         task_id="dbt_build",
+        trigger_rule=trigger_rule,
         # seeds + silver + gold + all dbt tests, in dependency order
         bash_command=f"cd {DBT_DIR} && dbt build",
         execution_timeout=timedelta(hours=2),
@@ -98,16 +221,58 @@ with DAG(
     tags=["spotify", "bronze", "dbt"],
 ) as daily:
 
+    # --- 0. Charts token: one cheap request before any download. No retries: an expired
+    #     token does not fix itself, so fail at once with the steps to renew it.
+    @task(task_id="check_charts_token", retries=0)
+    def check_charts_token():
+        import requests
+        from ingestion.sources.get_charts_data import get_charts_data
+
+        token, source = resolve_charts_token()
+        if not token:
+            raise AirflowFailException(
+                f"No Spotify Charts token found (checked Airflow Variable '{CHARTS_TOKEN_VARIABLE}', "
+                "SPOTIFY_CHARTS_TOKEN and BEARER_TOKEN). " + TOKEN_FIX_STEPS
+            )
+        log.info("Testing the Spotify Charts token from %s", source)
+        try:
+            chart = get_charts_data(token, date="latest", region="global", period="daily")
+        except requests.HTTPError as error:
+            status = error.response.status_code if error.response is not None else None
+            if status in (401, 403):
+                raise AirflowFailException(
+                    f"Spotify Charts rejected the token from {source} (HTTP {status}): it has expired "
+                    "or was copied incompletely. Charts tokens only last a short time. " + TOKEN_FIX_STEPS
+                ) from error
+            raise AirflowFailException(
+                f"Spotify Charts returned HTTP {status} while testing the token from {source}. "
+                "The token may be fine; the service may be down. Clear this task to try again later."
+            ) from error
+        except requests.RequestException as error:
+            raise AirflowFailException(
+                f"Could not reach Spotify Charts ({error.__class__.__name__}: {error}). "
+                "Check the internet connection of the Docker host, then Clear this task."
+            ) from error
+        published = chart.get("displayChart", {}).get("date", "unknown")
+        log.info("Spotify Charts token from %s is valid; latest global daily chart: %s", source, published)
+
+    token_check = check_charts_token()
+
     # --- 1. Charts: one task per region. Idempotent (ON CONFLICT DO NOTHING), safe to retry.
+    #     Only run when the token check passed (default all_success trigger rule).
     ingest_tasks = [
         BashOperator(
             task_id=f"ingest_{region}",
-            bash_command=python_module(f"ingestion.ingest_charts --latest --region {region}"),
+            bash_command=CHARTS_TOKEN_SHELL
+            + python_module(f"ingestion.ingest_charts --latest --region {region}"),
+            env={"CHARTS_TOKEN_FROM_VARIABLE": f"{{{{ var.value.get('{CHARTS_TOKEN_VARIABLE}', '') }}}}"},
+            append_env=True,
             execution_timeout=timedelta(minutes=30),
             retries=0 if NO_RETRIES else 2,
         )
         for region in REGIONS
     ]
+    token_check >> ingest_tasks
 
     # --- 2. Enrichment: one task per source so one failing does not block the other.
     #     Runs even if ingestion failed (works on tracks already in bronze).
@@ -190,22 +355,17 @@ with DAG(
     # --- 5. Make the run red if ANYTHING above failed, even though dbt kept going.
     @task(task_id="report_failures", trigger_rule="all_done")
     def report_failures(dag_run=None, ti=None):
-        bad = sorted(
-            t.task_id
-            for t in dag_run.get_task_instances()
-            if t.task_id != ti.task_id
-            and t.state in (TaskInstanceState.FAILED, TaskInstanceState.UPSTREAM_FAILED)
-        )
-        if bad:
-            raise AirflowFailException("Run finished with failed tasks: " + ", ".join(bad))
-        log.info("All tasks succeeded.")
+        summarize_run(dag_run, ti)
 
     [freshness, build] >> report_failures()
 
 
 # =============================================================================
-# Manual backfill DAG: Kaggle history 2017-2021 (all regions, ~26M rows)
-# Trigger from the Airflow UI. Daily enrichment then works through the new track IDs.
+# Manual backfill DAG: Kaggle history 2017-2021.
+# Default: all 70 regions (~26M rows). BQ1, BQ4 and BQ5 sum over every country chart, so the
+# full history is needed for real answers. For a quick test, trigger with the parameter
+# regions = "global,ee" (~650k rows, a few minutes). Rerunning is safe: rows already in
+# bronze are skipped. Daily enrichment then works through the new track IDs.
 # =============================================================================
 with DAG(
     dag_id="spotify_backfill_kaggle",
@@ -216,12 +376,74 @@ with DAG(
     catchup=False,
     max_active_runs=1,
     tags=["spotify", "bronze", "dbt", "manual"],
+    params={
+        "regions": Param(
+            "all",
+            type="string",
+            # letters, commas and spaces only: the value is passed to a shell command
+            pattern=r"^(all|[A-Za-z ]+(,[A-Za-z ]+)*)$",
+            description='"all" for every region, or a comma-separated list such as "global,ee"',
+        ),
+        "enrich_artist": Param(
+            "Arctic Monkeys",
+            type="string",
+            description="Enrich every charted track of this artist (needed for BQ3 and BQ5). Empty to skip",
+        ),
+        "enrich_top_tracks": Param(
+            500,
+            type="integer",
+            minimum=0,
+            maximum=20000,
+            description="Also enrich this many of the most-charted tracks (sample for BQ3). 0 to skip",
+        ),
+    },
 ) as backfill:
 
+    # Uses data/kaggle/charts.csv (extracted from the Kaggle archive.zip) when present,
+    # otherwise downloads the archive through kagglehub.
+    only_regions = (
+        "{% if params.regions | trim | lower != 'all' %}"
+        "--only-regions '{{ params.regions | replace(' ', '') }}'"
+        "{% endif %}"
+    )
     load_kaggle = BashOperator(
         task_id="load_kaggle",
-        bash_command=python_module("ingestion.ingest_charts --kaggle"),
+        bash_command=(
+            f"if [ -f {KAGGLE_CSV} ]; then "
+            + python_module(f"ingestion.ingest_charts {KAGGLE_CSV} {only_regions}")
+            + "; else "
+            + python_module(f"ingestion.ingest_charts --kaggle {only_regions}")
+            + "; fi"
+        ),
         execution_timeout=timedelta(hours=4),
     )
-    backfill_dbt = dbt_build()
-    load_kaggle >> backfill_dbt
+    # Enrichment for the business questions: the demo artist's tracks, then the most-charted
+    # tracks overall. Values arrive through env= so they are never pasted into the command.
+    enrich_backfill = BashOperator(
+        task_id="enrich_backfill",
+        bash_command=(
+            f"cd {APP_DIR} && set -e; "
+            'if [ -n "$ENRICH_ARTIST" ]; then '
+            "python -m ingestion.ingest_track_enrichment --new-only "
+            f'--market {SPOTIFY_MARKET} --artist "$ENRICH_ARTIST"; fi; '
+            'if [ "$ENRICH_TOP" -gt 0 ]; then '
+            "python -m ingestion.ingest_track_enrichment --new-only "
+            f'--market {SPOTIFY_MARKET} --limit "$ENRICH_TOP"; fi'
+        ),
+        env={
+            "ENRICH_ARTIST": "{{ params.enrich_artist | trim }}",
+            "ENRICH_TOP": "{{ params.enrich_top_tracks }}",
+        },
+        append_env=True,
+        execution_timeout=timedelta(hours=3),
+    )
+
+    # all_done: dbt still builds from whatever was loaded if enrichment fails;
+    # report_failures then turns the run red and says why.
+    backfill_dbt = dbt_build(trigger_rule="all_done")
+
+    @task(task_id="report_failures", trigger_rule="all_done")
+    def backfill_report(dag_run=None, ti=None):
+        summarize_run(dag_run, ti)
+
+    load_kaggle >> enrich_backfill >> backfill_dbt >> backfill_report()

@@ -20,7 +20,10 @@ def chart_csv_context(path, fallback_date=None, fallback_region=None, weekly=Fal
     return fallback_date, fallback_region, weekly
 
 
-def chart_rows(reader, fallback_date, fallback_region, weekly=False):
+def chart_rows(reader, fallback_date, fallback_region, weekly=False, only_regions=None):
+    """Yield validated chart rows. only_regions: optional set of region codes (e.g. {"GLOBAL", "EE"});
+    rows from other regions are skipped before any other parsing, which keeps a filtered
+    load of the 26M-row Kaggle archive fast."""
     headers = reader.fieldnames or []
     historical = "chart" in headers
     if historical and weekly:
@@ -37,7 +40,17 @@ def chart_rows(reader, fallback_date, fallback_region, weekly=False):
         raise ValueError("expected rank, streams, id/uri/url, and a chart date and region")
 
     source = "kaggle_spotify_charts" if historical else "spotify_charts"
+    region_cache = {}
     for row in reader:
+        if only_regions is not None:
+            raw_region = (row.get("region") or "").strip() or fallback_region or ""
+            if raw_region not in region_cache:
+                try:
+                    region_cache[raw_region] = region_code(raw_region)
+                except ValueError:
+                    region_cache[raw_region] = None  # reported below if it is ever kept
+            if region_cache[raw_region] not in only_regions:
+                continue
         try:
             if None in row or any(value is None for value in row.values()):
                 raise ValueError("column count differs from the header")
