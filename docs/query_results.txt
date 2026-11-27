@@ -3,63 +3,208 @@ SET
 === Data coverage ===
  fact_rows | popularity_rows | tracks | tracks_with_spotify_metadata | tracks_with_audio_features | charts | first_date | last_date 
 -----------+-----------------+--------+------------------------------+----------------------------+--------+------------+-----------
-    470573 |          391140 |  16178 |                          400 |                        229 |      2 |   20170101 |  20261125
+  20327407 |         6942536 | 218067 |                            0 |                        376 |     69 |   20170101 |  20261102
 
 
 === BQ1: Which of the artist's tracks receive the most streams? (top 10, country charts) ===
                track_title                |        track_id        | total_streams | countries_charted 
 ------------------------------------------+------------------------+---------------+-------------------
- Why'd You Only Call Me When You're High? | 48q0vSHcJdhK3IiXH8C5WJ |        102102 |                 1
- Do I Wanna Know?                         | 3rq5w4bQGigXOfdN30ATJt |         27095 |                 1
- Four Out Of Five                         | 5Z5nbOXhsSbySVC7WUc6y9 |          2248 |                 1
- Star Treatment                           | 0b93tWwuoAC0nXe1CfR30I |          1587 |                 1
- One Point Perspective                    | 1t67WYNfUxfOiwaz7SJ66b |          1454 |                 1
- Do I Wanna Know?                         | 5FVd6KXrgO9B3JPmC8OPst |          1360 |                 1
- Tranquility Base Hotel & Casino          | 2URDbWGmPz3vhagl25p8OC |          1321 |                 1
- American Sports                          | 2HbYLDA1SigY1ilC94ieVu |          1260 |                 1
- 505                                      | 58ge6dfP91o9oXMzq3XkIS |          1206 |                 1
- Golden Trunks                            | 0U6Vg6RUmzADUO0Y9fVKft |          1176 |                 1
+ Do I Wanna Know?                         | 3rq5w4bQGigXOfdN30ATJt |     132493564 |                34
+ 505                                      | 58ge6dfP91o9oXMzq3XkIS |      99289598 |                14
+ Why'd You Only Call Me When You're High? | 48q0vSHcJdhK3IiXH8C5WJ |      74285082 |                26
+ Fluorescent Adolescent                   | 7e8utCy2JlSB8dRHKi49xM |      41089331 |                 8
+ Four Out Of Five                         | 5Z5nbOXhsSbySVC7WUc6y9 |       8913363 |                52
+ When The Sun Goes Down                   | 2zzLRQ78kKfPTx8FJQCdC2 |       8105536 |                 5
+ Star Treatment                           | 0b93tWwuoAC0nXe1CfR30I |       5503918 |                52
+ One Point Perspective                    | 1t67WYNfUxfOiwaz7SJ66b |       4711156 |                49
+ Tranquility Base Hotel & Casino          | 2URDbWGmPz3vhagl25p8OC |       4221261 |                47
+ R U Mine?                                | 29tzJGvqJPTAFs6LXmsHoA |       3854118 |                12
 
 
 === BQ2: How does the popularity of the artist's tracks change month by month? ===
     (top 5 tracks by total chart points; avg daily chart points per month)
-               track_title                | year | month | days_charted | avg_daily_chart_points | max_countries_charted | best_global_position | monthly_streams 
-------------------------------------------+------+-------+--------------+------------------------+-----------------------+----------------------+-----------------
- Do I Wanna Know?                         | 2018 |     5 |            1 |                    0.0 |                     0 |                  200 |                
- Do I Wanna Know?                         | 2020 |    11 |            3 |                    0.0 |                     0 |                  192 |                
- Do I Wanna Know?                         | 2020 |    12 |            4 |                    0.0 |                     0 |                  153 |                
- Do I Wanna Know?                         | 2021 |     1 |           30 |                    6.3 |                     1 |                  130 |            2054
- Do I Wanna Know?                         | 2021 |     2 |           28 |                   67.9 |                     1 |                  114 |           16739
- Do I Wanna Know?                         | 2021 |     3 |           31 |                   15.6 |                     1 |                  122 |            4157
- Do I Wanna Know?                         | 2021 |     4 |           30 |                   11.6 |                     1 |                  138 |            3122
- Do I Wanna Know?                         | 2021 |     5 |           27 |                    0.0 |                     0 |                  156 |                
- Do I Wanna Know?                         | 2021 |     6 |           20 |                    0.0 |                     0 |                  172 |                
- Do I Wanna Know?                         | 2021 |     7 |           15 |                    0.0 |                     0 |                  183 |                
- Do I Wanna Know?                         | 2021 |    11 |            1 |                   83.0 |                     1 |                      |            1023
- Do I Wanna Know?                         | 2021 |    12 |            6 |                    0.0 |                     0 |                  176 |                
- Four Out Of Five                         | 2018 |     5 |            8 |                   24.1 |                     1 |                   17 |            2248
- One Point Perspective                    | 2018 |     5 |            5 |                   34.0 |                     1 |                   24 |            1454
- Star Treatment                           | 2018 |     5 |            6 |                   29.7 |                     1 |                   19 |            1587
- Why'd You Only Call Me When You're High? | 2020 |    12 |            7 |                   86.3 |                     1 |                  145 |            6532
- Why'd You Only Call Me When You're High? | 2021 |     1 |           31 |                  121.2 |                     1 |                  100 |           32825
- Why'd You Only Call Me When You're High? | 2021 |     2 |           28 |                  143.4 |                     1 |                  100 |           34555
- Why'd You Only Call Me When You're High? | 2021 |     3 |           29 |                   61.7 |                     1 |                  120 |           15091
- Why'd You Only Call Me When You're High? | 2021 |     4 |           22 |                    0.0 |                     0 |                  169 |                
- Why'd You Only Call Me When You're High? | 2021 |    11 |           15 |                   93.6 |                     1 |                  154 |           13099
- Why'd You Only Call Me When You're High? | 2021 |    12 |           18 |                    0.0 |                     0 |                  146 |                
+    chart_points count country charts only, so a month on the GLOBAL chart alone scores 0.
+               track_title                | track_id_start | year | month | days_charted | avg_daily_chart_points | max_countries_charted | best_global_position | monthly_streams 
+------------------------------------------+----------------+------+-------+--------------+------------------------+-----------------------+----------------------+-----------------
+ 505                                      | 58ge6dfP       | 2018 |     7 |            1 |                   91.0 |                     1 |                      |            1044
+ 505                                      | 58ge6dfP       | 2018 |     9 |            1 |                   29.0 |                     1 |                      |            4480
+ 505                                      | 58ge6dfP       | 2019 |     3 |            1 |                   14.0 |                     1 |                      |            1747
+ 505                                      | 58ge6dfP       | 2020 |     9 |           15 |                   25.3 |                     1 |                      |          718868
+ 505                                      | 58ge6dfP       | 2020 |    10 |           26 |                   47.2 |                     1 |                      |         1411455
+ 505                                      | 58ge6dfP       | 2020 |    11 |           30 |                   64.1 |                     2 |                      |         1756819
+ 505                                      | 58ge6dfP       | 2020 |    12 |           29 |                  143.0 |                     7 |                      |         2853664
+ 505                                      | 58ge6dfP       | 2021 |     1 |           31 |                  407.9 |                     9 |                      |        10150889
+ 505                                      | 58ge6dfP       | 2021 |     2 |           28 |                  442.2 |                     9 |                  199 |         8936190
+ 505                                      | 58ge6dfP       | 2021 |     3 |           31 |                  224.1 |                     7 |                      |         8719965
+ 505                                      | 58ge6dfP       | 2021 |     4 |           30 |                  138.5 |                     9 |                      |         7570359
+ 505                                      | 58ge6dfP       | 2021 |     5 |           28 |                   67.8 |                     5 |                      |         6808644
+ 505                                      | 58ge6dfP       | 2021 |     6 |           18 |                   26.9 |                     3 |                      |         3496174
+ 505                                      | 58ge6dfP       | 2021 |     7 |           29 |                   59.1 |                     3 |                      |         5889758
+ 505                                      | 58ge6dfP       | 2021 |     8 |           31 |                   63.6 |                     4 |                      |         6840822
+ 505                                      | 58ge6dfP       | 2021 |     9 |           26 |                   94.3 |                     4 |                      |         6764561
+ 505                                      | 58ge6dfP       | 2021 |    10 |           31 |                  236.6 |                     4 |                      |         9357273
+ 505                                      | 58ge6dfP       | 2021 |    11 |           30 |                  415.4 |                     8 |                      |        10026781
+ 505                                      | 58ge6dfP       | 2021 |    12 |           31 |                  172.2 |                     3 |                  180 |         7967705
+ 505                                      | 58ge6dfP       | 2026 |    10 |           12 |                   42.9 |                     1 |                   50 |           10291
+ 505                                      | 58ge6dfP       | 2026 |    11 |            2 |                   56.0 |                     1 |                   54 |            2109
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2017 |     1 |           31 |                  351.4 |                     7 |                      |         2873979
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2017 |     2 |           28 |                  302.9 |                     7 |                      |         2378406
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2017 |     3 |           31 |                  219.5 |                     7 |                      |         2638265
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2017 |     4 |           30 |                  210.6 |                     7 |                      |         2403182
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2017 |     5 |           29 |                  165.9 |                     6 |                      |         1944123
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2017 |     6 |           29 |                  119.9 |                     6 |                      |         1684375
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2017 |     7 |           31 |                  103.5 |                     5 |                      |         1526817
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2017 |     8 |           31 |                   96.9 |                     6 |                      |         1939187
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2017 |     9 |           30 |                  106.5 |                     5 |                      |         1574723
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2017 |    10 |           31 |                  110.2 |                     5 |                      |         1786565
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2017 |    11 |           30 |                  132.4 |                     6 |                      |         1951312
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2017 |    12 |           30 |                   59.1 |                     5 |                      |          942655
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2018 |     1 |           31 |                  182.5 |                     9 |                      |         2242513
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2018 |     2 |           28 |                  282.7 |                     9 |                      |         2680197
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2018 |     3 |           31 |                  256.6 |                     8 |                      |         3661735
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2018 |     4 |           30 |                  279.3 |                    10 |                      |         3499412
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2018 |     5 |           31 |                  331.9 |                    18 |                  200 |         4530489
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2018 |     6 |           28 |                   59.9 |                     5 |                      |         1100926
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2018 |     7 |           31 |                  136.5 |                     4 |                      |          768302
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2018 |     8 |           30 |                   87.1 |                     5 |                      |         1565897
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2018 |     9 |           30 |                  120.5 |                     7 |                      |         2122695
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2018 |    10 |           25 |                   41.4 |                     4 |                      |         1334487
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2018 |    11 |           18 |                  159.8 |                    10 |                      |         1881982
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2018 |    12 |           29 |                   87.6 |                     6 |                      |         1349056
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2019 |     1 |           30 |                  106.2 |                     5 |                      |         2210447
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2019 |     2 |           28 |                   88.9 |                     5 |                      |         1262764
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2019 |     3 |           31 |                  154.4 |                     7 |                      |         2307056
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2019 |     4 |           29 |                  157.5 |                     8 |                      |         2080153
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2019 |     5 |           24 |                   26.3 |                     4 |                      |          808941
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2019 |     6 |           18 |                   47.4 |                     4 |                      |          782761
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2019 |     7 |            6 |                   13.2 |                     2 |                      |          142682
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2019 |     8 |           13 |                   12.6 |                     2 |                      |          483733
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2019 |     9 |           15 |                   15.9 |                     2 |                      |          731465
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2019 |    10 |           15 |                   11.2 |                     1 |                      |          723224
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2019 |    11 |           10 |                    7.0 |                     1 |                      |          470829
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2019 |    12 |            2 |                    6.5 |                     1 |                      |            7386
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2020 |     1 |           16 |                   25.7 |                     2 |                      |          725472
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2020 |     2 |           18 |                   23.8 |                     1 |                      |          799082
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2020 |     3 |           22 |                   54.2 |                     2 |                      |         1263860
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2020 |     4 |           19 |                   24.4 |                     3 |                      |          905862
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2020 |     5 |           24 |                   28.3 |                     2 |                      |         1141868
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2020 |     6 |           28 |                   64.1 |                     2 |                      |         1507146
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2020 |     7 |           31 |                   61.1 |                     2 |                      |         1888497
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2020 |     8 |           31 |                   94.7 |                     2 |                      |         2008020
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2020 |     9 |           30 |                  129.0 |                     3 |                      |         2010508
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2020 |    10 |           31 |                  211.8 |                     6 |                      |         2511094
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2020 |    11 |           30 |                  386.9 |                     9 |                  192 |         3158069
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2020 |    12 |           31 |                  694.5 |                    16 |                  153 |         4170026
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2021 |     1 |           31 |                 1383.3 |                    18 |                  130 |         6425084
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2021 |     2 |           28 |                 1613.3 |                    23 |                  114 |         9443769
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2021 |     3 |           31 |                 1244.8 |                    20 |                  122 |         6432607
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2021 |     4 |           30 |                 1031.5 |                    16 |                  138 |         4755470
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2021 |     5 |           31 |                  749.7 |                    14 |                  156 |         3730879
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2021 |     6 |           30 |                  594.4 |                    11 |                  172 |         3077907
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2021 |     7 |           31 |                  587.5 |                    10 |                  183 |         2829372
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2021 |     8 |           31 |                  489.2 |                     9 |                      |         2572794
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2021 |     9 |           30 |                  395.2 |                     8 |                      |         2310268
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2021 |    10 |           31 |                  452.8 |                     9 |                      |         2520036
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2021 |    11 |           30 |                  644.2 |                    12 |                      |         3346744
+ Do I Wanna Know?                         | 3rq5w4bQ       | 2021 |    12 |           31 |                  125.5 |                     1 |                  176 |          566409
+ Fluorescent Adolescent                   | 7e8utCy2       | 2017 |     1 |           31 |                  126.5 |                     2 |                      |         1591698
+ Fluorescent Adolescent                   | 7e8utCy2       | 2017 |     2 |           28 |                  124.4 |                     2 |                      |         1505687
+ Fluorescent Adolescent                   | 7e8utCy2       | 2017 |     3 |           31 |                   87.0 |                     2 |                      |         1681149
+ Fluorescent Adolescent                   | 7e8utCy2       | 2017 |     4 |           30 |                   46.4 |                     2 |                      |         1361249
+ Fluorescent Adolescent                   | 7e8utCy2       | 2017 |     5 |           29 |                   78.9 |                     2 |                      |         1508490
+ Fluorescent Adolescent                   | 7e8utCy2       | 2017 |     6 |           29 |                  101.7 |                     2 |                      |         1579824
+ Fluorescent Adolescent                   | 7e8utCy2       | 2017 |     7 |           31 |                  115.4 |                     2 |                      |         1720019
+ Fluorescent Adolescent                   | 7e8utCy2       | 2017 |     8 |           31 |                  163.0 |                     2 |                      |         1893425
+ Fluorescent Adolescent                   | 7e8utCy2       | 2017 |     9 |           30 |                   97.6 |                     2 |                      |         1541243
+ Fluorescent Adolescent                   | 7e8utCy2       | 2017 |    10 |           31 |                   94.6 |                     2 |                      |         1683337
+ Fluorescent Adolescent                   | 7e8utCy2       | 2017 |    11 |           30 |                   70.2 |                     2 |                      |         1548237
+ Fluorescent Adolescent                   | 7e8utCy2       | 2017 |    12 |           21 |                   36.5 |                     1 |                      |         1069491
+ Fluorescent Adolescent                   | 7e8utCy2       | 2018 |     1 |           31 |                   78.8 |                     3 |                      |         1745500
+ Fluorescent Adolescent                   | 7e8utCy2       | 2018 |     2 |           28 |                   88.0 |                     2 |                      |         1706618
+ Fluorescent Adolescent                   | 7e8utCy2       | 2018 |     3 |           31 |                   64.6 |                     2 |                      |         1710531
+ Fluorescent Adolescent                   | 7e8utCy2       | 2018 |     4 |           30 |                   99.5 |                     3 |                      |         1943104
+ Fluorescent Adolescent                   | 7e8utCy2       | 2018 |     5 |           31 |                   57.7 |                     2 |                      |         1907741
+ Fluorescent Adolescent                   | 7e8utCy2       | 2018 |     6 |           21 |                   24.9 |                     1 |                      |         1074161
+ Fluorescent Adolescent                   | 7e8utCy2       | 2018 |     7 |           18 |                   21.8 |                     1 |                      |          781270
+ Fluorescent Adolescent                   | 7e8utCy2       | 2018 |     8 |            5 |                   25.6 |                     1 |                      |          188911
+ Fluorescent Adolescent                   | 7e8utCy2       | 2018 |     9 |           25 |                   57.8 |                     2 |                      |         1292920
+ Fluorescent Adolescent                   | 7e8utCy2       | 2018 |    10 |            3 |                    6.3 |                     1 |                      |          134470
+ Fluorescent Adolescent                   | 7e8utCy2       | 2018 |    11 |            4 |                   54.0 |                     1 |                      |           21966
+ Fluorescent Adolescent                   | 7e8utCy2       | 2019 |     2 |            1 |                   52.0 |                     1 |                      |           65981
+ Fluorescent Adolescent                   | 7e8utCy2       | 2019 |     3 |            6 |                   78.0 |                     2 |                      |           34716
+ Fluorescent Adolescent                   | 7e8utCy2       | 2019 |     4 |            2 |                   77.0 |                     2 |                      |          142691
+ Fluorescent Adolescent                   | 7e8utCy2       | 2019 |     6 |            1 |                   82.0 |                     1 |                      |           67707
+ Fluorescent Adolescent                   | 7e8utCy2       | 2019 |     8 |            1 |                   93.0 |                     1 |                      |           67130
+ Fluorescent Adolescent                   | 7e8utCy2       | 2020 |     6 |            5 |                   13.0 |                     1 |                      |          221570
+ Fluorescent Adolescent                   | 7e8utCy2       | 2020 |     7 |            6 |                   10.0 |                     1 |                      |          279023
+ Fluorescent Adolescent                   | 7e8utCy2       | 2020 |     8 |           13 |                    8.8 |                     1 |                      |          632240
+ Fluorescent Adolescent                   | 7e8utCy2       | 2020 |     9 |           30 |                   33.3 |                     1 |                      |         1511873
+ Fluorescent Adolescent                   | 7e8utCy2       | 2020 |    10 |           30 |                   44.3 |                     1 |                      |         1626065
+ Fluorescent Adolescent                   | 7e8utCy2       | 2020 |    11 |           27 |                   27.0 |                     1 |                      |         1411936
+ Fluorescent Adolescent                   | 7e8utCy2       | 2020 |    12 |            5 |                   13.0 |                     1 |                      |          238400
+ Fluorescent Adolescent                   | 7e8utCy2       | 2021 |     1 |           30 |                   31.1 |                     1 |                      |         1478121
+ Fluorescent Adolescent                   | 7e8utCy2       | 2021 |     2 |           27 |                   25.7 |                     1 |                      |         1377975
+ Fluorescent Adolescent                   | 7e8utCy2       | 2021 |     3 |           15 |                   10.9 |                     1 |                      |          740586
+ Fluorescent Adolescent                   | 7e8utCy2       | 2021 |    11 |            2 |                  100.5 |                     1 |                      |            2276
+ Four Out Of Five                         | 5Z5nbOXh       | 2018 |     5 |           21 |                 1708.3 |                    51 |                   17 |         8085044
+ Four Out Of Five                         | 5Z5nbOXh       | 2018 |     6 |           25 |                  128.0 |                     3 |                      |          749215
+ Four Out Of Five                         | 5Z5nbOXh       | 2018 |     7 |           19 |                  115.8 |                     3 |                      |           59223
+ Four Out Of Five                         | 5Z5nbOXh       | 2018 |     9 |            2 |                   11.0 |                     1 |                      |            8424
+ Four Out Of Five                         | 5Z5nbOXh       | 2019 |     3 |            2 |                   33.0 |                     1 |                      |           11457
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2017 |     5 |            1 |                  130.0 |                     2 |                      |           59400
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2017 |    11 |            1 |                    6.0 |                     1 |                      |            5234
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2018 |     1 |            3 |                  174.0 |                     4 |                      |           29974
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2018 |     2 |            1 |                    8.0 |                     1 |                      |            2987
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2018 |     4 |            1 |                  100.0 |                     2 |                      |           58385
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2018 |     5 |            1 |                   52.0 |                     2 |                      |           64283
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2018 |     7 |            5 |                   80.6 |                     1 |                      |           13080
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2018 |     8 |            1 |                  107.0 |                     1 |                      |            1867
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2018 |     9 |            3 |                   83.7 |                     1 |                      |           17737
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2018 |    11 |            2 |                   56.5 |                     1 |                      |            3362
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2019 |     2 |            1 |                   31.0 |                     1 |                      |           54357
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2019 |     3 |            5 |                   90.2 |                     2 |                      |           33779
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2020 |    10 |           19 |                   92.3 |                     3 |                      |         1136890
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2020 |    11 |           30 |                  224.4 |                     7 |                      |         2388372
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2020 |    12 |           31 |                  846.6 |                    19 |                  145 |         5775157
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2021 |     1 |           31 |                 2091.3 |                    24 |                  100 |        16020879
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2021 |     2 |           28 |                 2155.8 |                    23 |                  100 |        14826622
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2021 |     3 |           31 |                 1366.1 |                    21 |                  120 |        11561268
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2021 |     4 |           30 |                  758.3 |                    17 |                  169 |         4386215
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2021 |     5 |           31 |                  443.4 |                    11 |                      |         3067641
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2021 |     6 |           30 |                  250.3 |                     7 |                      |         2345985
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2021 |     7 |           31 |                  248.3 |                     5 |                      |         2284740
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2021 |     8 |           31 |                  246.6 |                     5 |                      |         1992129
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2021 |     9 |           30 |                  260.8 |                     5 |                      |         1931476
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2021 |    10 |           31 |                  382.8 |                     6 |                      |         2152356
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2021 |    11 |           30 |                  778.0 |                    15 |                  154 |         3461046
+ Why'd You Only Call Me When You're High? | 48q0vSHc       | 2021 |    12 |           31 |                  136.1 |                     1 |                  146 |          609861
 
 
 === BQ3: Which audio characteristics go with higher popularity? (all tracks with audio features) ===
     Pearson correlation with each track's average daily chart points.
  tracks_used | corr_danceability | corr_energy | corr_valence | corr_tempo | corr_loudness | corr_acousticness | corr_speechiness | corr_instrumentalness 
 -------------+-------------------+-------------+--------------+------------+---------------+-------------------+------------------+-----------------------
-         181 |             0.045 |       0.073 |        0.024 |     -0.029 |         0.007 |            -0.052 |           -0.101 |                -0.106
+         376 |            -0.015 |      -0.022 |        0.037 |     -0.044 |         0.055 |             0.024 |           -0.047 |                 0.000
 
 
 === BQ4: Which countries stream the artist most? (top 15) ===
- country_name | region | total_streams | pct_of_artist_streams 
---------------+--------+---------------+-----------------------
- Estonia      | Europe |        144920 |                 100.0
+  country_name  |    region     | total_streams | pct_of_artist_streams 
+----------------+---------------+---------------+-----------------------
+ United Kingdom | Europe        |     197684973 |                  49.0
+ USA            | North America |     104840375 |                  26.0
+ Turkey         | Asia          |      14820909 |                   3.7
+ Mexico         | North America |      11584337 |                   2.9
+ Australia      | Oceania       |      10163353 |                   2.5
+ Poland         | Europe        |       9947380 |                   2.5
+ Brazil         | South America |       9186939 |                   2.3
+ Portugal       | Europe        |       8290293 |                   2.1
+ Ireland        | Europe        |       6631747 |                   1.6
+ Romania        | Europe        |       3501268 |                   0.9
+ Argentina      | South America |       2875393 |                   0.7
+ Canada         | North America |       2583160 |                   0.6
+ Israel         | Asia          |       2098877 |                   0.5
+ Greece         | Europe        |       2012789 |                   0.5
+ Colombia       | South America |       1673874 |                   0.4
 
 
 === BQ5: New releases (last 12 months of data) vs previous releases, first 30 days ===
@@ -71,24 +216,78 @@ SET
 === KPI 1: Total streams, 2017-2021 (country charts) ===
  total_streams 
 ---------------
-        141350
+     403721818
 
 
 === KPI 2: Average track popularity across the catalog (avg daily chart points per track) ===
  tracks | avg_track_popularity 
 --------+----------------------
-     16 |                 38.2
+     26 |                445.9
 
 
 === KPI 3: Stream growth rate, month over month (country charts) ===
- year | month | streams | growth_pct 
-------+-------+---------+------------
- 2018 |     5 |   12153 |           
- 2020 |    12 |    6532 |      -46.3
- 2021 |     1 |   34879 |      434.0
- 2021 |     2 |   51294 |       47.1
- 2021 |     3 |   19248 |      -62.5
- 2021 |     4 |    3122 |      -83.8
- 2021 |    11 |   14122 |      352.3
- 2026 |    11 |    3570 |      -74.7
+ year | month | streams  | growth_pct_vs_previous_month 
+------+-------+----------+------------------------------
+ 2017 |     1 |  4939474 |                             
+ 2017 |     2 |  4092214 |                        -17.2
+ 2017 |     3 |  4319414 |                          5.6
+ 2017 |     4 |  3764431 |                        -12.8
+ 2017 |     5 |  3512013 |                         -6.7
+ 2017 |     6 |  3264199 |                         -7.1
+ 2017 |     7 |  3333767 |                          2.1
+ 2017 |     8 |  3832612 |                         15.0
+ 2017 |     9 |  3115966 |                        -18.7
+ 2017 |    10 |  3540807 |                         13.6
+ 2017 |    11 |  3504783 |                         -1.0
+ 2017 |    12 |  2020405 |                        -42.4
+ 2018 |     1 |  4228855 |                        109.3
+ 2018 |     2 |  4462094 |                          5.5
+ 2018 |     3 |  5415878 |                         21.4
+ 2018 |     4 |  6124406 |                         13.1
+ 2018 |     5 | 45887218 |                        649.3
+ 2018 |     6 |  2938464 |                        -93.6
+ 2018 |     7 |  1801189 |                        -38.7
+ 2018 |     8 |  1770154 |                         -1.7
+ 2018 |     9 |  5029473 |                        184.1
+ 2018 |    10 |  1512491 |                        -69.9
+ 2018 |    11 |  2016808 |                         33.3
+ 2018 |    12 |  1409972 |                        -30.1
+ 2019 |     1 |  2421279 |                         71.7
+ 2019 |     2 |  1383102 |                        -42.9
+ 2019 |     3 |  2588830 |                         87.2
+ 2019 |     4 |  2224470 |                        -14.1
+ 2019 |     5 |   808941 |                        -63.6
+ 2019 |     6 |   914882 |                         13.1
+ 2019 |     7 |   142682 |                        -84.4
+ 2019 |     8 |   550863 |                        286.1
+ 2019 |     9 |   781396 |                         41.8
+ 2019 |    10 |   723224 |                         -7.4
+ 2019 |    11 |   470829 |                        -34.9
+ 2019 |    12 |     7386 |                        -98.4
+ 2020 |     1 |   725472 |                       9722.3
+ 2020 |     2 |   799082 |                         10.1
+ 2020 |     3 |  1263860 |                         58.2
+ 2020 |     4 |   905862 |                        -28.3
+ 2020 |     5 |  1141868 |                         26.1
+ 2020 |     6 |  1728716 |                         51.4
+ 2020 |     7 |  2167520 |                         25.4
+ 2020 |     8 |  2640260 |                         21.8
+ 2020 |     9 |  5084195 |                         92.6
+ 2020 |    10 |  8109588 |                         59.5
+ 2020 |    11 | 10430109 |                         28.6
+ 2020 |    12 | 13745894 |                         31.8
+ 2021 |     1 | 37574226 |                        173.3
+ 2021 |     2 | 36635500 |                         -2.5
+ 2021 |     3 | 28330917 |                        -22.7
+ 2021 |     4 | 17068172 |                        -39.8
+ 2021 |     5 | 13607164 |                        -20.3
+ 2021 |     6 |  8920066 |                        -34.4
+ 2021 |     7 | 11063826 |                         24.0
+ 2021 |     8 | 11461578 |                          3.6
+ 2021 |     9 | 11060592 |                         -3.5
+ 2021 |    10 | 14029665 |                         26.8
+ 2021 |    11 | 17204068 |                         22.6
+ 2021 |    12 |  9168647 |                        -46.7
+ 2026 |    10 |    25407 |                             
+ 2026 |    11 |     4696 |                        -81.5
 
