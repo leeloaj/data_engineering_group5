@@ -3,7 +3,7 @@ SET
 === Data coverage ===
  fact_rows | popularity_rows | tracks | tracks_with_spotify_metadata | tracks_with_audio_features | charts | first_date | last_date 
 -----------+-----------------+--------+------------------------------+----------------------------+--------+------------+-----------
-  20327407 |         6942536 | 218067 |                            0 |                        376 |     69 |   20170101 |  20261102
+  20327407 |         6942536 | 218067 |                          549 |                        752 |     69 |   20170101 |  20261102
 
 
 === BQ1: Which of the artist's tracks receive the most streams? (top 10, country charts) ===
@@ -184,7 +184,7 @@ SET
     Pearson correlation with each track's average daily chart points.
  tracks_used | corr_danceability | corr_energy | corr_valence | corr_tempo | corr_loudness | corr_acousticness | corr_speechiness | corr_instrumentalness 
 -------------+-------------------+-------------+--------------+------------+---------------+-------------------+------------------+-----------------------
-         376 |            -0.015 |      -0.022 |        0.037 |     -0.044 |         0.055 |             0.024 |           -0.047 |                 0.000
+         742 |             0.049 |       0.008 |        0.082 |     -0.018 |         0.036 |            -0.030 |           -0.012 |                -0.025
 
 
 === BQ4: Which countries stream the artist most? (top 15) ===
@@ -209,8 +209,9 @@ SET
 
 === BQ5: New releases (last 12 months of data) vs previous releases, first 30 days ===
     Exact (day) release dates from 2017 on, with a full 30-day window, country charts only.
- release_group | tracks | avg_streams_first_30d | avg_chart_position 
----------------+--------+-----------------------+--------------------
+  release_group   | tracks | avg_streams_first_30d | avg_chart_position 
+------------------+--------+-----------------------+--------------------
+ previous release |     11 |               3529359 |              100.8
 
 
 === KPI 1: Total streams, 2017-2021 (country charts) ===
