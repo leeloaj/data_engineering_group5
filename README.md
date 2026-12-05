@@ -166,43 +166,77 @@ Silver models are views (except `stg_chart_tracks`, a table); gold models are ta
 
 ## Results of the business questions
 
-Output of [`sql/business_questions.sql`](sql/business_questions.sql) for **Arctic Monkeys**, saved in full in [`docs/query_results.txt`](docs/query_results.txt). Regenerate it with step 7 of [Running the pipeline](#running-the-pipeline-docker--airflow).
+Output of [`sql/business_questions.sql`](sql/business_questions.sql) for **Arctic Monkeys**, saved in full in [`docs/query_results.txt`](docs/query_results.txt). Regenerate it with step 7 of [Running the pipeline](#running-the-pipeline-docker--airflow). The queries are the Project 1 demo queries ([Report1.pdf](docs/Report1.pdf), section 7), adapted to the implemented star schema.
 
-**Data behind these results:** the Kaggle history loaded for the Global and Estonia charts only (`regions = global,ee`) plus the live daily charts: 470,573 fact rows from 2017-01-01 to 2026-11-25, 16,178 tracks, 400 of them with Spotify metadata and 229 with audio features. Country-level answers therefore cover Estonia only; loading `regions = all` extends them to all 69 countries without any query changes.
+**Data behind these results:** the full Kaggle history (`regions = all`) plus the live daily Global and Estonia charts. That is 20,327,407 fact rows on 69 Top 200 charts (Global included), from 2017-01-01 to 2026-11-02, and 218,067 tracks, 549 of them with Spotify metadata and 752 with audio features. All 69 charts are covered for 2017-2021; after that only Global and Estonia, which the daily DAG loads. Sums over countries leave the Global chart out, so worldwide streams are not counted twice.
 
-**BQ1. Most-streamed tracks** (Estonia, all dates)
+**BQ1. Most-streamed tracks** (country charts, all dates, top 10)
 
-| Track | Streams |
-|---|---:|
-| Why'd You Only Call Me When You're High? | 102,102 |
-| Do I Wanna Know? | 27,095 |
-| Four Out Of Five | 2,248 |
-| Star Treatment | 1,587 |
-| One Point Perspective | 1,454 |
+| Track | Streams | Countries charted |
+|---|---:|---:|
+| Do I Wanna Know? | 132,493,564 | 34 |
+| 505 | 99,289,598 | 14 |
+| Why'd You Only Call Me When You're High? | 74,285,082 | 26 |
+| Fluorescent Adolescent | 41,089,331 | 8 |
+| Four Out Of Five | 8,913,363 | 52 |
+| When The Sun Goes Down | 8,105,536 | 5 |
+| Star Treatment | 5,503,918 | 52 |
+| One Point Perspective | 4,711,156 | 49 |
+| Tranquility Base Hotel & Casino | 4,221,261 | 47 |
+| R U Mine? | 3,854,118 | 12 |
 
-Two tracks carry most of the artist's Estonian streams, both from the 2013 album *AM*, while the 2018 album *Tranquility Base Hotel & Casino* charted only briefly. "Do I Wanna Know?" appears under two Spotify track IDs (two releases of the same recording); the query keeps them apart.
+Four catalogue tracks from 2007 and 2013 bring 86% of the artist's 404M country-chart streams. Tracks from the 2018 album *Tranquility Base Hotel & Casino* reached more countries (47-52) than any older track but drew far fewer streams; BQ2 shows "Four Out Of Five" losing most of its chart points within a month.
 
-**BQ2. Popularity over time.** Both *AM* tracks returned to the charts in late 2020 and peaked in February 2021: "Why'd You Only Call Me When You're High?" averaged 143 daily chart points in February 2021 (best global position #100) and "Do I Wanna Know?" 68, before falling off the Estonian chart in April-May 2021. The 2018 album tracks scored 24-34 points for about a week after release. Months with 0 points are months when a track was on the Global chart but not the Estonian one.
+**BQ2. Chart performance over time** (average daily chart points per month: 200 for #1 down to 1 for #200 on a country chart, summed over all country charts; selected months)
 
-**BQ3. Audio characteristics and popularity** (181 tracks with audio features and chart data)
+| Track | Oct 2020 | Dec 2020 | Feb 2021 | Apr 2021 | Jun 2021 |
+|---|---:|---:|---:|---:|---:|
+| Why'd You Only Call Me When You're High? | 92.3 | 846.6 | 2,155.8 | 758.3 | 250.3 |
+| Do I Wanna Know? | 211.8 | 694.5 | 1,613.3 | 1,031.5 | 594.4 |
+| 505 | 47.2 | 143.0 | 442.2 | 138.5 | 26.9 |
+
+Three older tracks returned in late 2020 and peaked in February 2021, when "Why'd You Only Call Me When You're High?" was on 23 country charts and at #100 globally; all three fell back during spring 2021. "Four Out Of Five" (2018) shows the opposite pattern: 1,708.3 points a day in its release month, May 2018 (51 countries, best global position #17), then 128.0 in June, a 92.5% drop. The live daily charts show "505" back on the Global chart in October 2026 (best position #50).
+
+**BQ3. Audio characteristics and popularity** (Pearson correlation with each track's average daily chart points; all 742 tracks that have audio features and chart data, not only Arctic Monkeys)
 
 | danceability | energy | valence | tempo | loudness | acousticness | speechiness | instrumentalness |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 0.045 | 0.073 | 0.024 | -0.029 | 0.007 | -0.052 | -0.101 | -0.106 |
+| 0.049 | 0.008 | 0.082 | -0.018 | 0.036 | -0.030 | -0.012 | -0.025 |
 
-No feature has a meaningful linear relationship with chart popularity (all |r| <= 0.11). Among tracks that already chart, sound characteristics do not predict how well they do; the sample is small and will grow with daily enrichment.
+No feature has a meaningful linear relationship with chart popularity (all |r| < 0.09). Among tracks that already chart, audio characteristics do not predict how well they do. The sample is still small: 752 of 218,067 tracks have audio features so far, and the daily run adds up to 200 a day.
 
-**BQ4. Countries.** With only the Estonian country chart loaded, Estonia accounts for 100% of the artist's 144,920 country-chart streams. This question needs `regions = all` to be meaningful.
+**BQ4. Countries** (share of the artist's country-chart streams; top 10, the top 15 are in the full output)
 
-**BQ5. New vs previous releases.** No result yet: release dates come from the Spotify Web API, and the artist's tracks had not been enriched when the query ran. The backfill's `enrich_backfill` task now enriches them.
+| Country | Region | Streams | Share |
+|---|---|---:|---:|
+| United Kingdom | Europe | 197,684,973 | 49.0% |
+| USA | North America | 104,840,375 | 26.0% |
+| Turkey | Asia | 14,820,909 | 3.7% |
+| Mexico | North America | 11,584,337 | 2.9% |
+| Australia | Oceania | 10,163,353 | 2.5% |
+| Poland | Europe | 9,947,380 | 2.5% |
+| Brazil | South America | 9,186,939 | 2.3% |
+| Portugal | Europe | 8,290,293 | 2.1% |
+| Ireland | Europe | 6,631,747 | 1.6% |
+| Romania | Europe | 3,501,268 | 0.9% |
+
+The UK and the USA bring three quarters of the artist's streams.
+
+**BQ5. New vs previous releases, first 30 days** (tracks with an exact release date from 2017 on and a full 30-day window; country charts only)
+
+| Release group | Tracks | Avg. streams in first 30 days | Avg. chart position |
+|---|---:|---:|---:|
+| previous release | 11 | 3,529,359 | 100.8 |
+
+A track counts as a new release if it came out in the 12 months before the newest chart date (2026-11-02). That group is empty, because Arctic Monkeys released nothing in that period, so for this artist the query gives only the baseline. For an artist with a recent release it returns both groups. Note that after 2021 the only country chart loaded is Estonia's, so a recent release is measured on fewer charts than the 2018 releases; add regions to the daily DAG before comparing the two groups.
 
 **KPIs**
 
 | KPI | Value |
 |---|---|
-| Total streams 2017-2021 (country charts) | 141,350 |
-| Average track popularity | 38.2 average daily chart points over 16 charted tracks |
-| Stream growth, month over month | Jan 2021 +434%, Feb +47%, Mar -63%, Apr -84% (the late-2020 revival and its decline) |
+| Total streams 2017-2021 (country charts) | 403,721,818. The range used in Project 1, and the period for which all 69 charts are loaded. |
+| Average track popularity | 445.9 average daily chart points over 26 charted tracks |
+| Stream growth, month over month | The two busiest months: May 2018 (45.9M streams, +649% on April, album release) and January 2021 (37.6M, +173% on December, the revival). Larger percentages, such as +9,722% in January 2020, come after near-empty months (7,386 streams in December 2019). |
 
 ## Changes since Project 1
 
